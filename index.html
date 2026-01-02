@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<!-- ================================
+ FULL WORKING XAUUSD SIGNAL WEBSITE
+ FRONTEND + BACKEND (NODE.JS)
+ STRATEGY: EMA 50 / EMA 200 / RSI (15M)
+ SIGNAL SOURCE: TradingView Webhook
+================================ -->
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>XAUUSD 15M Live Signals</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <style>
+    body{margin:0;font-family:Arial;background:#0b0f1a;color:#fff}
+    header{background:#d4af37;color:#000;padding:15px;text-align:center}
+    .box{max-width:900px;margin:20px auto;padding:20px}
+    .card{background:#141a2e;border-radius:12px;padding:20px;margin-bottom:20px}
+    .signal{font-size:22px;font-weight:bold;padding:15px;border-radius:10px}
+    .buy{background:#0f5132;color:#7CFFB2}
+    .sell{background:#58151c;color:#FF9A9A}
+    .wait{background:#2c2f36;color:#ccc}
+    table{width:100%;margin-top:15px;border-collapse:collapse}
+    td{padding:8px;border-bottom:1px solid #333}
+    footer{text-align:center;opacity:.6;font-size:12px}
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>📊 XAUUSD 15 Minute Live Signals</h1>
+  <p>EMA 50 • EMA 200 • RSI Strategy</p>
+</header>
+
+<div class="box">
+
+<div class="card">
+  <div id="signalBox" class="signal wait">WAIT ⏳</div>
+  <table>
+    <tr><td>ENTRY</td><td id="entry">-</td></tr>
+    <tr><td>STOP LOSS</td><td id="sl">-</td></tr>
+    <tr><td>TAKE PROFIT</td><td id="tp">-</td></tr>
+    <tr><td>TIME</td><td id="time">-</td></tr>
+  </table>
+</div>
+
+<div class="card">
+  <div id="tv"></div>
+</div>
+
+</div>
+
+<footer>Educational purpose only • Not financial advice</footer>
+
+<script src="https://s3.tradingview.com/tv.js"></script>
+<script>
+new TradingView.widget({
+  width:'100%',height:500,symbol:'OANDA:XAUUSD',interval:'15',theme:'dark',timezone:'Asia/Kolkata',container_id:'tv'
+});
+
+async function loadSignal(){
+  const res = await fetch('/signal');
+  const d = await res.json();
+
+  const box = document.getElementById('signalBox');
+  box.className = 'signal ' + d.type;
+  box.innerText = d.type.toUpperCase();
+
+  entry.innerText = d.entry;
+  sl.innerText = d.sl;
+  tp.innerText = d.tp;
+  time.innerText = d.time;
+}
+setInterval(loadSignal,5000);
+loadSignal();
+</script>
+
+</body>
+</html>
+
+/* ================================
+ BACKEND SERVER (server.js)
+ Node.js + Express
+ Receives TradingView Webhook
+================================ */
+
+/* INSTALL FIRST:
+   npm init -y
+   npm install express body-parser cors
+*/
+
+const express = require('express');
+const bodyParser = require('body-parser');
+const cors = require('cors');
+const app = express();
+
+app.use(cors());
+app.use(bodyParser.json());
+app.use(express.static(__dirname));
+
+let signal = {
+  type:'WAIT',entry:'-',sl:'-',tp:'-',time:'-'
+};
+
+// TradingView webhook
+app.post('/webhook',(req,res)=>{
+  const d = req.body;
+  signal = {
+    type:d.signal,
+    entry:d.entry,
+    sl:d.sl,
+    tp:d.tp,
+    time:new Date().toLocaleString()
+  };
+  res.send('OK');
+});
+
+// Website fetch
+app.get('/signal',(req,res)=>res.json(signal));
+
+app.listen(3000,()=>console.log('Server running on port 3000'));
+
+/* ================================
+ TRADINGVIEW ALERT MESSAGE FORMAT
+================================
+{
+  "signal":"BUY",
+  "entry":"{{close}}",
+  "sl":"{{close - 3}}",
+  "tp":"{{close + 6}}"
+}
+================================ */
